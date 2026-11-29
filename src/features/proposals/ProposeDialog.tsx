@@ -6,7 +6,7 @@ import { Button, Modal, Poster, Spinner } from '@/components/ui'
 import { friendly, usePropose, useWatched } from '@/lib/queries'
 import { getMovie, searchMovies } from '@/lib/tmdb'
 import type { Proposal, Round } from '@/lib/types'
-import { MovieFacts, Providers } from './ProposalCard'
+import { MovieFacts, Providers, TrailerLink } from './ProposalCard'
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value)
@@ -156,7 +156,10 @@ export function ProposeDialog({ open, onClose, round, proposals, remaining }: Pr
                   </h3>
                   {movie.original_title && <p className="text-sm italic text-stone-500">{movie.original_title}</p>}
                   <MovieFacts movie={movie} className="mt-1" />
-                  <div className="mt-2"><Providers movie={movie} /></div>
+                  <div className="mt-2 flex flex-wrap items-center gap-4">
+                    <Providers movie={movie} />
+                    <TrailerLink movie={movie} />
+                  </div>
                 </div>
               </div>
               {movie.overview && <p className="mt-4 line-clamp-6 text-sm text-stone-300 text-pretty">{movie.overview}</p>}

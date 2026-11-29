@@ -31,5 +31,5 @@ function siteUrl(env: Record<string, string>): Plugin {
 
 export default defineConfig(({ mode }) => ({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  plugins: [react(), tailwindcss(), devApi(loadEnv(mode, process.cwd(), 'TMDB_')), siteUrl(loadEnv(mode, process.cwd(), 'SITE_'))],
+  plugins: [react(), tailwindcss(), devApi({ ...loadEnv(mode, process.cwd(), 'TMDB_'), ...loadEnv(mode, process.cwd(), 'OMDB_') }), siteUrl(loadEnv(mode, process.cwd(), 'SITE_'))],
 }))

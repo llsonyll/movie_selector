@@ -1,6 +1,6 @@
-import type { MovieDetail, SearchResult } from '../../api/_tmdb'
+import type { MovieDetail, Rating, SearchResult } from '../../api/_tmdb'
 
-export type { MovieDetail, SearchResult }
+export type { MovieDetail, Rating, SearchResult }
 export type Phase = 'proposals' | 'voting' | 'closed'
 
 export interface Member {

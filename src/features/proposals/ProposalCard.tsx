@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Check, ExternalLink, History, Pencil, Trash2, Trophy } from 'lucide-react'
+import { Check, ExternalLink, History, Pencil, PlayCircle, Trash2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, Button, Poster, cx } from '@/components/ui'
 import { firstName, formatRuntime, formatShort, plural } from '@/lib/format'
 import { friendly, useRemoveProposal, useUpdatePitch } from '@/lib/queries'
-import { posterUrl, watchUrl } from '@/lib/tmdb'
-import type { MemberRef, Movie, Proposal, Round } from '@/lib/types'
+import { posterUrl, trailerUrl, watchUrl } from '@/lib/tmdb'
+import type { MemberRef, Movie, Proposal, Rating, Round } from '@/lib/types'
 
 export function MovieFacts({ movie, className }: { movie: Movie; className?: string }) {
   const facts = [movie.director, formatRuntime(movie.runtime), movie.genres.slice(0, 2).join(', ')].filter(Boolean)
@@ -28,6 +28,45 @@ export function Providers({ movie }: { movie: Movie }) {
         <span>Dónde verla</span>
       )}
       <ExternalLink className="h-3 w-3" />
+    </a>
+  )
+}
+
+const RATING_META: Record<Rating['source'], { abbr: string; color: string }> = {
+  imdb:            { abbr: 'IMDb', color: 'text-yellow-400' },
+  rotten_tomatoes: { abbr: 'RT',   color: 'text-red-400'    },
+  metacritic:      { abbr: 'MC',   color: 'text-lime-400'   },
+}
+
+export function Ratings({ movie, className }: { movie: Movie; className?: string }) {
+  if (!movie.ratings?.length) return null
+  return (
+    <div className={cx('flex flex-wrap items-center gap-3', className)}>
+      {movie.ratings.map((r) => {
+        const meta = RATING_META[r.source]
+        return (
+          <span key={r.source} className="inline-flex items-center gap-1 text-xs">
+            <span className={cx('font-semibold', meta.color)}>{meta.abbr}</span>
+            <span className="text-stone-300">{r.value}</span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+export function TrailerLink({ movie }: { movie: Movie }) {
+  const url = trailerUrl(movie.trailer_key)
+  if (!url) return null
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-200"
+    >
+      <PlayCircle className="h-3.5 w-3.5" />
+      Tráiler
     </a>
   )
 }
@@ -79,6 +118,7 @@ export function ProposalCard({ proposal, round, meId, isOrganizer, voted, onTogg
         </h3>
         {movie.original_title && <p className="text-xs italic text-stone-500">{movie.original_title}</p>}
         <MovieFacts movie={movie} className="mt-1" />
+        <Ratings movie={movie} className="mt-1.5" />
 
         {watchedIn && (
           <p className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-amber-950/60 px-2 py-0.5 text-xs text-amber-200">
@@ -138,6 +178,7 @@ export function ProposalCard({ proposal, round, meId, isOrganizer, voted, onTogg
             </div>
           )}
           {!voting && !editing && <Providers movie={movie} />}
+          {!editing && <TrailerLink movie={movie} />}
           <div className="ml-auto flex gap-1">
             {canEdit && !editing && (
               <button type="button" onClick={() => setEditing(true)} title="Editar comentario" aria-label="Editar comentario" className="rounded-full p-1.5 text-stone-500 hover:bg-stone-800 hover:text-stone-200">
@@ -191,6 +232,7 @@ export function WinnerHero({ proposal, round, voters }: { proposal: Proposal; ro
           </h2>
           {movie.original_title && <p className="text-sm italic text-stone-400">{movie.original_title}</p>}
           <MovieFacts movie={movie} className="mt-2" />
+          <Ratings movie={movie} className="mt-2" />
           {movie.overview && <p className="mt-3 line-clamp-4 text-sm text-stone-300 text-pretty">{movie.overview}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="font-semibold text-stone-100">{plural(voters.length, 'voto', 'votos')}</span>
@@ -200,7 +242,10 @@ export function WinnerHero({ proposal, round, voters }: { proposal: Proposal; ro
           {round.tie_broken && (
             <p className="mt-2 text-xs text-stone-400">Hubo empate en el primer lugar: la ganadora salió por sorteo.</p>
           )}
-          <div className="mt-4"><Providers movie={movie} /></div>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Providers movie={movie} />
+            <TrailerLink movie={movie} />
+          </div>
           {round.closed_at && <p className="mt-4 text-xs text-stone-500">Votación cerrada el {formatShort(round.closed_at)}</p>}
         </div>
       </div>

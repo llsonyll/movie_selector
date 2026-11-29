@@ -5,6 +5,7 @@ export interface TmdbEnv {
   TMDB_TOKEN?: string     // "API Read Access Token" (empieza con eyJ…) o la "API Key" corta de TMDB
   TMDB_LANGUAGE?: string  // idioma de títulos y sinopsis; por defecto es-MX (títulos latinoamericanos)
   TMDB_REGION?: string    // país para "dónde verla"; por defecto PE
+  OMDB_API_KEY?: string   // omdbapi.com → calificaciones de IMDb, RT y Metacritic (gratis: 1000 req/día)
 }
 
 export interface SearchResult {
@@ -16,14 +17,42 @@ export interface SearchResult {
   overview: string | null
 }
 
+export interface Rating {
+  source: 'imdb' | 'rotten_tomatoes' | 'metacritic'
+  value: string
+}
+
 export interface MovieDetail extends SearchResult {
   runtime: number | null
   director: string | null
   genres: string[]
   providers: { name: string; logo_path: string | null }[]
+  trailer_key: string | null
+  ratings?: Rating[]
 }
 
 type Json = Record<string, any>
+
+async function fetchRatings(apiKey: string, imdbId: string): Promise<Rating[]> {
+  try {
+    const url = new URL('https://www.omdbapi.com/')
+    url.searchParams.set('i', imdbId)
+    url.searchParams.set('apikey', apiKey)
+    const res = await fetch(url, { headers: { accept: 'application/json' } })
+    if (!res.ok) return []
+    const data: Json = await res.json()
+    if (data.Response === 'False') return []
+    const ratings: Rating[] = []
+    for (const r of (data.Ratings as Json[] | undefined) ?? []) {
+      if (r.Source === 'Internet Movie Database') ratings.push({ source: 'imdb', value: r.Value })
+      else if (r.Source === 'Rotten Tomatoes') ratings.push({ source: 'rotten_tomatoes', value: r.Value })
+      else if (r.Source === 'Metacritic') ratings.push({ source: 'metacritic', value: r.Value })
+    }
+    return ratings
+  } catch {
+    return []
+  }
+}
 
 async function tmdb(env: TmdbEnv, path: string, params: Record<string, string>): Promise<Json> {
   const token = env.TMDB_TOKEN
@@ -61,7 +90,7 @@ export async function searchMovies(env: TmdbEnv, query: string): Promise<SearchR
 }
 
 export async function getMovie(env: TmdbEnv, id: number): Promise<MovieDetail> {
-  const m = await tmdb(env, `/movie/${id}`, { append_to_response: 'credits,watch/providers' })
+  const m = await tmdb(env, `/movie/${id}`, { append_to_response: 'credits,watch/providers,videos' })
   const region = (env.TMDB_REGION || 'PE').toUpperCase()
   const offers = m['watch/providers']?.results?.[region] ?? {}
   const seen = new Set<string>()
@@ -70,12 +99,20 @@ export async function getMovie(env: TmdbEnv, id: number): Promise<MovieDetail> {
     .slice(0, 6)
     .map((p: Json) => ({ name: p.provider_name as string, logo_path: (p.logo_path as string) ?? null }))
   const directors = (m.credits?.crew as Json[] | undefined)?.filter((c) => c.job === 'Director').map((c) => c.name)
+  const videos = m.videos?.results as Json[] | undefined
+  const trailer =
+    videos?.find((v) => v.site === 'YouTube' && v.type === 'Trailer' && v.official) ??
+    videos?.find((v) => v.site === 'YouTube' && v.type === 'Trailer')
+  const imdbId = m.imdb_id as string | null
+  const ratings = env.OMDB_API_KEY && imdbId ? await fetchRatings(env.OMDB_API_KEY, imdbId) : []
   return {
     ...base(m),
     runtime: m.runtime || null,
     director: directors?.length ? directors.slice(0, 2).join(', ') : null,
     genres: ((m.genres as Json[]) ?? []).map((g) => g.name),
     providers,
+    trailer_key: (trailer?.key as string) ?? null,
+    ratings,
   }
 }
 
