@@ -90,7 +90,10 @@ export async function searchMovies(env: TmdbEnv, query: string): Promise<SearchR
 }
 
 export async function getMovie(env: TmdbEnv, id: number): Promise<MovieDetail> {
-  const m = await tmdb(env, `/movie/${id}`, { append_to_response: 'credits,watch/providers,videos' })
+  const m = await tmdb(env, `/movie/${id}`, {
+    append_to_response: 'credits,watch/providers,videos',
+    include_video_language: 'es,en,null',
+  })
   const region = (env.TMDB_REGION || 'PE').toUpperCase()
   const offers = m['watch/providers']?.results?.[region] ?? {}
   const seen = new Set<string>()
